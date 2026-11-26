@@ -5971,7 +5971,7 @@ tbody tr:last-child td { border-bottom: none; }
   opacity: 1; cursor: default; filter: none;
 }
 
-/* V66 — Match toujours occupe mais en attente d'un nouvel arbitre. */
+/* V67 — Match toujours occupe mais en attente d'un nouvel arbitre. */
 .referee-page .referee-selector-item .badge.status-arbitre-a-saisir,
 .referee-page .referee-selector-item:hover .badge.status-arbitre-a-saisir,
 .referee-page .referee-selector-item:focus .badge.status-arbitre-a-saisir {

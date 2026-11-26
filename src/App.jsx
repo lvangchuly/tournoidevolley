@@ -38,7 +38,7 @@ function formatPoolNameWithLevel(pool, teamMap) {
   if (!pool?.name) return 'Poule';
   return `${pool.name} - Niveau ${getPoolLevelTotal(pool, teamMap)}`;
 }
-const APP_VERSION = 'V66';
+const APP_VERSION = 'V67';
 const ARBITRAGE_REQUEST_TIMEOUT_MS = 60 * 1000;
 const ARBITRAGE_REQUEST_STATUS = 'En pause';
 const MASTER_PASSWORD = 'Chuly0ne';
@@ -2628,6 +2628,26 @@ function buildFirebaseTournamentsCollectionUrl() {
 
 const HOME_ANNOUNCEMENT_RECORD_ID = '__home_announcement__';
 
+// V67 — La collection Firebase peut contenir des entrees techniques.
+// Ne jamais les afficher dans le selecteur de tournois, sans rien supprimer.
+function isRealTournamentCatalogEntry(id, data) {
+  const key = String(id ?? '').trim();
+  const isPlainRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+  if (!key || key === HOME_ANNOUNCEMENT_RECORD_ID || !isPlainRecord(data)) return false;
+  if (data?.meta?.hiddenHomeRecord === true) return false;
+  // Les noms de fichiers techniques (ex. index.txt) ne sont pas des tournois.
+  const looksLikeFile = /\.(?:txt|json|html?|xml|js|css|md|log|bak|ini|csv|pdf|zip)$/i;
+  if (looksLikeFile.test(key)) return false;
+  if (!isPlainRecord(data.settings) || !isPlainRecord(data.meta)) return false;
+  const name = typeof data.settings.tournamentName === 'string'
+    ? data.settings.tournamentName.trim() : '';
+  if (!name || looksLikeFile.test(name)) return false;
+  // Tous les tournois produits par l'application sauvegardent la liste teams.
+  if (!Array.isArray(data.teams)) return false;
+  return true;
+}
+
+
 function buildFirebaseHomeAnnouncementUrl() {
   return `${FIREBASE_DATABASE_URL.replace(/\/$/, '')}/homeAnnouncement.json`;
 }
@@ -3760,13 +3780,13 @@ export default function App() {
         throw new Error(payload?.error || 'Impossible de charger la liste des tournois.');
       }
       const items = Object.entries(payload || {})
-        .filter(([id]) => id !== HOME_ANNOUNCEMENT_RECORD_ID)
+        .filter(([id, data]) => isRealTournamentCatalogEntry(id, data))
         .map(([id, data]) => {
           const createdAtRaw = data?.meta?.createdAt || data?.meta?.lastSavedAt || data?.meta?.remoteSavedAt || '';
           const createdAtValue = createdAtRaw ? new Date(createdAtRaw).getTime() : Number.MAX_SAFE_INTEGER;
           return {
             id,
-            name: String(data?.settings?.tournamentName || id || 'Tournoi sans nom'),
+            name: String(data.settings.tournamentName).trim(),
             createdAt: createdAtRaw,
             createdAtValue: Number.isFinite(createdAtValue) ? createdAtValue : Number.MAX_SAFE_INTEGER,
             organizerPassword: String(data?.settings?.organizerPassword ?? ''),
@@ -10179,7 +10199,7 @@ function renderOverallRanking(rows, withStatus = false, activeTeamIds = null, op
                           const awaitingReferee = isMatchAwaitingReferee(match);
                           const pendingStatus = getPendingStatus(match);
                           const officialStatus = getMatchStatusLabel(match, phaseRules);
-                          // V66 : dans la liste Arbitre, un match sans arbitre reste
+                          // V67 : dans la liste Arbitre, un match sans arbitre reste
                           // selectionnable et affiche « À saisir » en rouge, bien qu'il
                           // occupe toujours son terrain et reste « Match en cours » ailleurs.
                           const statusText = awaitingReferee

@@ -1,0 +1,23 @@
+NEO TOURNOIVOLLEY V67 - FILTRAGE DU CATALOGUE FIREBASE
+
+Changement : la liste des tournois sur l'ecran d'accueil affiche uniquement
+les enregistrements ressemblant aux sauvegardes reelles de l'application :
+- Identifiant renseigne, sans extension de fichier technique (ex. index.txt)
+- Objet settings avec nom de tournoi non vide
+- Objet meta
+- Tableau teams (vide autorise : un tournoi non encore renseigne reste visible)
+- Exclusion des enregistrements caches de message d'accueil
+
+Les donnees Firebase ne sont PAS supprimees. Les elements techniques existants
+restent dans la base et peuvent etre examines ulterieurement.
+
+SECURITE : les regles Firebase de la V66 acceptent encore les ecritures
+sans connexion sur /tournaments/$tournamentId. Il n'est pas prudent de
+bloquer ces ecritures uniquement dans ce ZIP : les arbitres, l'organisateur,
+et les versions Web et Android perdraient l'enregistrement des scores.
+Pour securiser effectivement le service, il faudra ajouter l'authentification
+et des droits par role, puis deployer des regles adaptees et les tester sur
+plusieurs appareils. Aucun changement de regles Firebase n'est deploye ici.
+
+Test prevu : creer un vrai tournoi, afficher le catalogue, simuler une entree
+index.txt, verifier qu'elle est invisible sans effacer le tournoi ou ses scores.
