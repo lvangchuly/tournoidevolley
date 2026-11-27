@@ -21,3 +21,27 @@ plusieurs appareils. Aucun changement de regles Firebase n'est deploye ici.
 
 Test prevu : creer un vrai tournoi, afficher le catalogue, simuler une entree
 index.txt, verifier qu'elle est invisible sans effacer le tournoi ou ses scores.
+
+
+V68 (cause des lignes parasites) :
+Les trois boutons de creation/reinitialisation (Nouveau tournoi de l'accueil, Nouveau tournoi organisateur,
+Reinitialiser) ecrivaient immediatement dans Firebase un tournoi complet au nom par defaut
+"SAISIR ICI LE NOM DU TOURNOI" : une ligne apparaissait donc a chaque clic, meme sans saisie.
+Correctif : tout tournoi au nom par defaut (ou vide) est enregistre avec meta.draft = true et n'est jamais
+liste ; l'indicateur est recalcule a chaque sauvegarde et retombe des que le tournoi recoit un vrai nom.
+Anciens enregistrements sans indicateur : masques par leur nom ("SAISIR ICI...").
+Rien n'est supprime dans Firebase ; les brouillons abandonnes restent dans la base.
+
+"input text" : ce texte n'existe dans AUCUN fichier du projet (V67 Web, V67 Android, ancienne copie V34D comprise).
+L'application ne peut donc pas le produire. Les regles Firebase autorisent n'importe qui a ecrire dans /tournaments
+et l'URL de la base est publique dans l'application : l'ecrivain est externe (test automatise, robot, outil ou
+ancienne version deployee). Il est masque dans la liste, pas supprime. Voir firebase-rtdb-rules-v68-PROPOSITION.json.
+
+REGLES FIREBASE REELLEMENT DEPLOYEES (communiquees le 27/11/2026) :
+elles different de firebase-rtdb-rules-v27.json (qui est obsolete). Elles contiennent :
+- users/$uid : lecture ET ecriture publiques. Ce chemin n'est utilise par AUCUN fichier de l'application : n'importe qui
+  peut y stocker ou y lire des donnees. A supprimer.
+- tournaments/$tournamentId : .write true et AUCUN .validate. N'importe quel contenu peut donc etre cree, par exemple
+  un PATCH sans meta (saveOrganizerConfigurationToCloud) sur un tournoi supprime, ou un tournoi nomme "input text".
+firebase-rtdb-rules-v68-PROPOSITION.json corrige ces deux points (suppression de users, validation du nom et de la structure).
+A tester dans le simulateur de regles de la console Firebase avant publication.

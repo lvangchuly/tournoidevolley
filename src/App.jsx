@@ -2630,6 +2630,27 @@ const HOME_ANNOUNCEMENT_RECORD_ID = '__home_announcement__';
 
 // V67 — La collection Firebase peut contenir des entrees techniques.
 // Ne jamais les afficher dans le selecteur de tournois, sans rien supprimer.
+const normalizeCatalogName = (value) => String(value ?? '')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .replace(/\s+/g, ' ')
+  .trim()
+  .toLowerCase();
+// V68 — Un tournoi qui porte encore le nom par defaut est un BROUILLON : il est enregistre
+// (les liens, la reprise et l'ecran organisateur en ont besoin) mais marque meta.draft = true
+// et n'est jamais propose dans la liste d'accueil. Le marquage retombe des que le nom change.
+const isDefaultTournamentName = (name) => {
+  const normalized = normalizeCatalogName(name);
+  return !normalized || normalized === normalizeCatalogName(DEFAULT_TOURNAMENT_NAME);
+};
+const withDraftFlag = (payload) => ({
+  ...payload,
+  meta: { ...(payload?.meta || {}), draft: isDefaultTournamentName(payload?.settings?.tournamentName) },
+});
+// Enregistrements sans indicateur de brouillon dont l'origine n'est pas l'application :
+// 'input text' n'existe dans aucun fichier du projet, il vient d'un ecrivain externe (voir la note V68).
+const LEGACY_NON_TOURNAMENT_CATALOG_NAMES = new Set(['input text']);
+
 function isRealTournamentCatalogEntry(id, data) {
   const key = String(id ?? '').trim();
   const isPlainRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -2642,6 +2663,9 @@ function isRealTournamentCatalogEntry(id, data) {
   const name = typeof data.settings.tournamentName === 'string'
     ? data.settings.tournamentName.trim() : '';
   if (!name || looksLikeFile.test(name)) return false;
+  // V68 — Brouillons (nom par defaut non renseigne) et anciens libelles d'essai : jamais listes.
+  if (data.meta.draft === true || isDefaultTournamentName(name)) return false;
+  if (LEGACY_NON_TOURNAMENT_CATALOG_NAMES.has(normalizeCatalogName(name))) return false;
   // Tous les tournois produits par l'application sauvegardent la liste teams.
   if (!Array.isArray(data.teams)) return false;
   return true;
@@ -3973,10 +3997,10 @@ export default function App() {
     }
     if (String(freshState.settings?.sharedTournamentId || '').trim()) {
       const savedAt = new Date().toISOString();
-      const cloudPayload = {
+      const cloudPayload = withDraftFlag({
         ...freshState,
         meta: { ...(freshState.meta || {}), remoteSavedAt: savedAt },
-      };
+      });
       try {
         const response = await fetch(buildFirebaseTournamentUrl(freshState.settings.sharedTournamentId), {
           method: 'PUT',
@@ -4086,7 +4110,7 @@ export default function App() {
     latestPersistedStateRef.current = basePayload;
     const payload = safeClone(basePayload, {});
     payload.settings = { ...(payload.settings || {}), sharedTournamentId: effectiveId };
-    payload.meta = { ...(payload.meta || {}), lastSavedAt: savedAt, remoteSavedAt: savedAt };
+    payload.meta = { ...(payload.meta || {}), lastSavedAt: savedAt, remoteSavedAt: savedAt, draft: isDefaultTournamentName(payload.settings?.tournamentName) };
     if (!silent) {
       setIsRemoteSyncing(true);
       setRemoteSyncMessage('Sauvegarde Firebase en cours...');
@@ -4322,7 +4346,12 @@ export default function App() {
       const response = await fetch(buildFirebaseTournamentUrl(tournamentId), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ teams: snapshot.teams, settings: snapshot.settings }),
+        body: JSON.stringify({
+          teams: snapshot.teams,
+          settings: snapshot.settings,
+          // Mise a jour ciblee de meta.draft, uniquement si le tournoi existe deja cote Firebase.
+          ...(remoteSavedAtRef.current ? { 'meta/draft': isDefaultTournamentName(snapshot.settings?.tournamentName) } : {}),
+        }),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
     } catch (error) {
@@ -5657,10 +5686,10 @@ const upcomingMatches = useMemo(() => {
     }
     if (String(freshState.settings?.sharedTournamentId || '').trim()) {
       const savedAt = new Date().toISOString();
-      const cloudPayload = {
+      const cloudPayload = withDraftFlag({
         ...freshState,
         meta: { ...(freshState.meta || {}), remoteSavedAt: savedAt },
-      };
+      });
       try {
         const response = await fetch(buildFirebaseTournamentUrl(freshState.settings.sharedTournamentId), {
           method: 'PUT',
@@ -6218,10 +6247,10 @@ const upcomingMatches = useMemo(() => {
     }
     if (String(freshState.settings?.sharedTournamentId || '').trim()) {
       const savedAt = new Date().toISOString();
-      const cloudPayload = {
+      const cloudPayload = withDraftFlag({
         ...freshState,
         meta: { ...(freshState.meta || {}), remoteSavedAt: savedAt },
-      };
+      });
       try {
         const response = await fetch(buildFirebaseTournamentUrl(freshState.settings.sharedTournamentId), {
           method: 'PUT',

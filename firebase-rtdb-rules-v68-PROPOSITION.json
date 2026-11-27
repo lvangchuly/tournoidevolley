@@ -1,0 +1,13 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "tournaments": {
+      ".read": true,
+      "$tournamentId": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['settings','meta']) && newData.child('settings/tournamentName').isString() && newData.child('settings/tournamentName').val().length > 0 && newData.child('settings/tournamentName').val().length <= 120 && !newData.child('settings/tournamentName').val().toLowerCase().matches(/^\\s*input\\s+text\\s*$/)"
+      }
+    }
+  }
+}
